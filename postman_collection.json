@@ -1,0 +1,860 @@
+{
+  "info": {
+    "name": "Scheduled Email Greeting & Notification System",
+    "description": "Every endpoint of the API.\n\n**Quick start:** run *Auth > Sign up*, then *Auth > Log in* (saves `accessToken` and `refreshToken` as collection variables). All other requests inherit **Bearer {{accessToken}}** auth. When the access token (15 min) expires, run *Auth > Refresh token*.\n\nEvery response has the shape `{ \"success\": boolean, \"data\": any, \"message\": string }`.\n\nCommon errors: `400` validation, `401` missing/invalid token, `403` wrong role, `404` not found (or not yours), `409` duplicate, `429` rate limited.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "contactId",
+      "value": ""
+    },
+    {
+      "key": "templateId",
+      "value": ""
+    },
+    {
+      "key": "scheduleId",
+      "value": ""
+    },
+    {
+      "key": "unsubscribeToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "description": "Liveness check.",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Returns 200 with uptime. No authentication.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "Sign up, log in, token refresh, logout. Login is rate limited to 5 attempts per minute per IP.",
+      "item": [
+        {
+          "name": "Sign up",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "Password: min 8 chars, at least one letter and one number. `201` with the user (never the password hash); `409` if the email exists; `400` on validation errors. The 3 default templates are created for the new user.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Asha Rao\",\n  \"email\": \"asha@example.com\",\n  \"password\": \"Passw0rd123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Log in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Returns a 15-minute `accessToken` and a 7-day `refreshToken`. `401` on bad credentials; `429` after 5 attempts in a minute. The test script stores both tokens in collection variables.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"asha@example.com\",\n  \"password\": \"Passw0rd123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.success) { pm.collectionVariables.set('accessToken', r.data.accessToken); pm.collectionVariables.set('refreshToken', r.data.refreshToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Exchanges a valid refresh token for a new 15-minute access token. `401` if invalid, expired, or logged out.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.success) pm.collectionVariables.set('accessToken', r.data.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Invalidates the stored refresh token. Requires a valid access token."
+          }
+        },
+        {
+          "name": "List all users (admin only)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users"
+              ]
+            },
+            "description": "`403` for non-admin users. Promote a user by setting `role: \"admin\"` directly in MongoDB."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Contacts",
+      "description": "All routes require a bearer token and are scoped to the logged-in user.",
+      "item": [
+        {
+          "name": "Upload contacts (.xlsx / .csv)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contacts/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contacts",
+                "upload"
+              ]
+            },
+            "description": "Multipart field **file** (`.xlsx` or `.csv`, max 5 MB, max 5,000 rows). Header row required; columns `name`, `email` (required), `birthday` (YYYY-MM-DD), `group` - case-insensitive.\n\nReturns `{ total, inserted, duplicates, invalid, errors: [{ row, email, reason }] }`. Try `samples/sample_contacts.xlsx` (320 rows: 280 valid, 25 duplicates, 15 invalid). `400` for wrong type, oversize, or too many rows.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "samples/sample_contacts.xlsx"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List contacts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contacts?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contacts"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "priya",
+                  "disabled": true
+                },
+                {
+                  "key": "group",
+                  "value": "Sales",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Paginated. `search` is a case-insensitive partial match on name or email. Returns `{ items, page, limit, total, totalPages }`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.success && r.data.items.length) pm.collectionVariables.set('contactId', r.data.items[0]._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update contact (e.g. unsubscribe)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contacts/{{contactId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contacts",
+                "{{contactId}}"
+              ]
+            },
+            "description": "Any of `name`, `birthday` (YYYY-MM-DD), `group`, `unsubscribed`. Send `\"\"` or `null` for birthday/group to clear them. `404` if it is not your contact.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Priya S\",\n  \"group\": \"Marketing\",\n  \"unsubscribed\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete contact",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contacts/{{contactId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contacts",
+                "{{contactId}}"
+              ]
+            },
+            "description": "`404` if it is not your contact."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Templates",
+      "description": "Placeholders: {{name}}, {{email}}, {{date}} (e.g. December 2, 2026), {{group}}. Unknown placeholders render as empty text. An unsubscribe footer is appended automatically.",
+      "item": [
+        {
+          "name": "List templates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/templates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "templates"
+              ]
+            },
+            "description": "Includes the 3 default greeting templates."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.success && r.data.length) pm.collectionVariables.set('templateId', r.data[0]._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create template",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/templates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "templates"
+              ]
+            },
+            "description": "`type` is `greeting` or `custom`. `201` with the template.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Welcome\",\n  \"subject\": \"Welcome, {{name}}!\",\n  \"body\": \"<p>Hi {{name}},</p><p>Glad to have you in {{group}}. Today is {{date}}.</p>\",\n  \"type\": \"custom\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.success) pm.collectionVariables.set('templateId', r.data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update template",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/templates/{{templateId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "templates",
+                "{{templateId}}"
+              ]
+            },
+            "description": "Send any subset of `name`, `subject`, `body`, `type` (at least one).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Welcome aboard, {{name}}!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Preview template",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/templates/{{templateId}}/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "templates",
+                "{{templateId}}",
+                "preview"
+              ]
+            },
+            "description": "Renders `{ subject, body, text }` for a sample contact: the body fields below, else one of your contacts, else a built-in sample. Values are HTML-escaped in the HTML body.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Priya\",\n  \"email\": \"priya@example.com\",\n  \"group\": \"Sales\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete template",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/templates/{{templateId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "templates",
+                "{{templateId}}"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Schedules",
+      "description": "Times are interpreted in the schedule time zone (default Asia/Kolkata) and stored as UTC `nextRunAt`. Day numbers: 0 = Sunday ... 6 = Saturday.",
+      "item": [
+        {
+          "name": "List schedules",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedules"
+              ]
+            },
+            "description": "Includes `templateName`, `nextRunAt`, `lastRunAt`, `isActive`."
+          }
+        },
+        {
+          "name": "Create daily schedule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/schedules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedules"
+              ]
+            },
+            "description": "`recipientFilter.type`: `all`, `group` (+ `group`) or `ids` (+ `contactIds`). Unsubscribed contacts are always skipped.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"templateId\": \"{{templateId}}\",\n  \"type\": \"daily\",\n  \"time\": \"09:00\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"recipientFilter\": {\n    \"type\": \"all\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.success) pm.collectionVariables.set('scheduleId', r.data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create weekly schedule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/schedules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedules"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"templateId\": \"{{templateId}}\",\n  \"type\": \"weekly\",\n  \"time\": \"08:30\",\n  \"daysOfWeek\": [\n    1,\n    3,\n    5\n  ],\n  \"timezone\": \"America/New_York\",\n  \"recipientFilter\": {\n    \"type\": \"group\",\n    \"group\": \"Sales\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.success) pm.collectionVariables.set('scheduleId', r.data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create one-time schedule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/schedules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedules"
+              ]
+            },
+            "description": "`sendAt` must be an ISO timestamp in the future (include an offset or `Z`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"templateId\": \"{{templateId}}\",\n  \"type\": \"one-time\",\n  \"sendAt\": \"2030-01-15T09:00:00+05:30\",\n  \"recipientFilter\": {\n    \"type\": \"ids\",\n    \"contactIds\": [\n      \"{{contactId}}\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.success) pm.collectionVariables.set('scheduleId', r.data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update / pause / resume schedule",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/schedules/{{scheduleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedules",
+                "{{scheduleId}}"
+              ]
+            },
+            "description": "Edit `templateId`, `time`, `daysOfWeek`, `sendAt`, `timezone`, `recipientFilter`, or set `isActive` to pause (`false`) / resume (`true`, recalculates `nextRunAt`). The type cannot change.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Send now",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedules/{{scheduleId}}/send-now",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedules",
+                "{{scheduleId}}",
+                "send-now"
+              ]
+            },
+            "description": "Enqueues emails immediately (runDate = now) without changing `nextRunAt`. Returns `{ runDate, total, enqueued, skipped }`."
+          }
+        },
+        {
+          "name": "Latest run stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedules/{{scheduleId}}/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedules",
+                "{{scheduleId}}",
+                "stats"
+              ]
+            },
+            "description": "Returns `{ runDate, sent, failed, pending, total }` for the most recent run. Admins can read any schedule."
+          }
+        },
+        {
+          "name": "Delete schedule",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedules/{{scheduleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedules",
+                "{{scheduleId}}"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delivery logs",
+      "description": "Users see logs for their own schedules; admins see everyone's.",
+      "item": [
+        {
+          "name": "List delivery logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/logs?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "status",
+                  "value": "failed",
+                  "disabled": true
+                },
+                {
+                  "key": "scheduleId",
+                  "value": "{{scheduleId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "startDate",
+                  "value": "2026-12-01",
+                  "disabled": true
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-12-31",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Filters: `scheduleId`, `status` (`queued`|`sent`|`failed`), `startDate`/`endDate` (ISO date or timestamp, matched against the run time; a date-only `endDate` includes that whole day UTC), `page`, `limit` (max 100)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unsubscribe (public)",
+      "description": "No authentication. The signed token comes from the unsubscribe link in each email.",
+      "item": [
+        {
+          "name": "Unsubscribe via email link",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/unsubscribe/{{unsubscribeToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "unsubscribe",
+                "{{unsubscribeToken}}"
+              ]
+            },
+            "description": "Returns an HTML page. `200` unsubscribed, `400` invalid/forged token, `404` contact no longer exists.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scheduled Email System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Auth -->
+  <section id="auth-view" class="auth-view hidden">
+    <div class="auth-card">
+      <h1>Scheduled Email System</h1>
+      <p class="muted">Greetings &amp; notifications on autopilot.</p>
+      <div class="seg" role="tablist">
+        <button id="show-login" class="active" type="button">Log in</button>
+        <button id="show-signup" type="button">Sign up</button>
+      </div>
+
+      <form id="login-form" autocomplete="on">
+        <label>Email <input name="email" type="email" required autocomplete="username" /></label>
+        <label>Password <input name="password" type="password" required autocomplete="current-password" /></label>
+        <p class="form-error" id="login-error"></p>
+        <button class="btn primary block" type="submit">Log in</button>
+      </form>
+
+      <form id="signup-form" class="hidden" autocomplete="on">
+        <label>Name <input name="name" type="text" required maxlength="100" autocomplete="name" /></label>
+        <label>Email <input name="email" type="email" required autocomplete="username" /></label>
+        <label>Password
+          <input name="password" type="password" required minlength="8" autocomplete="new-password" />
+          <small class="muted">At least 8 characters, with a letter and a number.</small>
+        </label>
+        <p class="form-error" id="signup-error"></p>
+        <button class="btn primary block" type="submit">Create account</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- App -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="brand">&#9993; Scheduled Email</div>
+      <nav id="tabs" class="tabs">
+        <button data-tab="contacts" class="active" type="button">Contacts</button>
+        <button data-tab="templates" type="button">Templates</button>
+        <button data-tab="schedules" type="button">Schedules</button>
+        <button data-tab="logs" type="button">Logs</button>
+      </nav>
+      <div class="user">
+        <span id="user-name" class="muted"></span>
+        <button id="logout-btn" class="btn ghost" type="button">Log out</button>
+      </div>
+    </header>
+    <main>
+      <section id="tab-contacts" class="tab"></section>
+      <section id="tab-templates" class="tab hidden"></section>
+      <section id="tab-schedules" class="tab hidden"></section>
+      <section id="tab-logs" class="tab hidden"></section>
+    </main>
+  </div>
+
+  <div id="modal-root"></div>
+  <script src="app.js"></script>
+</body>
+</html>
