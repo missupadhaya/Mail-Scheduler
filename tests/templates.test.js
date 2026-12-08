@@ -37,7 +37,9 @@ const { renderTemplate, formatDate } = require('../src/utils/templateRenderer');
 const { signUnsubscribeToken } = require('../src/utils/unsubscribeToken');
 const { ensureDefaultTemplates } = require('../src/services/templateService');
 
-const auth = (id) => ({ Authorization: `Bearer ${jwt.sign({ role: 'user' }, process.env.JWT_ACCESS_SECRET, { subject: id, expiresIn: '15m' })}` });
+const auth = (id, role = 'Editor') => ({
+  Authorization: `Bearer ${jwt.sign({ role }, process.env.JWT_ACCESS_SECRET, { subject: id, expiresIn: '15m' })}`,
+});
 beforeEach(() => { Template.__store.length = 0; Contact.__store.length = 0; });
 
 describe('templateRenderer', () => {
@@ -88,7 +90,20 @@ describe('default templates', () => {
 });
 
 describe('/templates', () => {
-  test('requires auth', async () => { expect((await request(app).get('/templates')).status).toBe(401); });
+  test('requires auth and enforces role permissions', async () => {
+    expect((await request(app).get('/templates')).status).toBe(401);
+
+    const { body: { data: created } } = await request(app)
+      .post('/templates')
+      .set(auth('u1', 'Editor'))
+      .send({ name: 'T1', subject: 'Hi {{name}}', body: '<p>Hello</p>', type: 'custom' });
+
+    expect((await request(app).get('/templates').set(auth('u1', 'Viewer'))).status).toBe(200);
+    expect((await request(app).post(`/templates/${created._id}/preview`).set(auth('u1', 'Viewer')).send()).status).toBe(200);
+    expect((await request(app).post('/templates').set(auth('u1', 'Viewer')).send({ name: 'X', subject: 'S', body: 'B', type: 'custom' })).status).toBe(403);
+    expect((await request(app).put(`/templates/${created._id}`).set(auth('u1', 'Viewer')).send({ name: 'X' })).status).toBe(403);
+    expect((await request(app).delete(`/templates/${created._id}`).set(auth('u1', 'Viewer'))).status).toBe(403);
+  });
 
   test('CRUD is scoped to the owner and validated', async () => {
     const bad = await request(app).post('/templates').set(auth('u1')).send({ name: 'x', subject: 's', body: 'b', type: 'weird' });
@@ -137,7 +152,7 @@ describe('GET /unsubscribe/:token (public)', () => {
     expect((await request(app).get('/unsubscribe/garbage')).status).toBe(400);
     const forged = jwt.sign({ contactId: 'c1', userId: 'u1', purpose: 'unsubscribe' }, 'wrong');
     expect((await request(app).get(`/unsubscribe/${forged}`)).status).toBe(400);
-    const access = jwt.sign({ role: 'admin' }, process.env.JWT_ACCESS_SECRET, { subject: 'u1' });
+    const access = jwt.sign({ role: 'Admin' }, process.env.JWT_ACCESS_SECRET, { subject: 'u1' });
     expect((await request(app).get(`/unsubscribe/${access}`)).status).toBe(400);
     expect((await request(app).get(`/unsubscribe/${signUnsubscribeToken({ contactId: 'zzz', userId: 'u1' })}`)).status).toBe(404);
   });

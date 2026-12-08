@@ -22,7 +22,9 @@ const { enqueueScheduleRun } = require('../../src/services/schedulerService');
 const scheduler = require('../../src/jobs/scheduler');
 
 const oid = () => new mongoose.Types.ObjectId();
-const tok = (id) => ({ Authorization: `Bearer ${jwt.sign({ role: 'user' }, process.env.JWT_ACCESS_SECRET, { subject: String(id), expiresIn: '15m' })}` });
+const tok = (id, role = 'Editor') => ({
+  Authorization: `Bearer ${jwt.sign({ role }, process.env.JWT_ACCESS_SECRET, { subject: String(id), expiresIn: '15m' })}`,
+});
 
 describe('computeNextRun (pure)', () => {
   const now = new Date('2026-12-02T10:00:00Z'); // Wed 15:30 IST
@@ -85,8 +87,15 @@ describe('with MongoDB', () => {
   describe('/schedules API', () => {
     const body = () => ({ templateId: String(template._id), type: 'daily', time: '09:00' });
 
-    test('auth required', async () => {
+    test('auth required and Viewer is read-only', async () => {
       expect((await request(app).get('/schedules')).status).toBe(401);
+      const s = await mkSchedule();
+
+      expect((await request(app).get('/schedules').set(tok(userA, 'Viewer'))).status).toBe(200);
+      expect((await request(app).post('/schedules').set(tok(userA, 'Viewer')).send(body())).status).toBe(403);
+      expect((await request(app).patch(`/schedules/${s._id}`).set(tok(userA, 'Viewer')).send({ isActive: false })).status).toBe(403);
+      expect((await request(app).delete(`/schedules/${s._id}`).set(tok(userA, 'Viewer'))).status).toBe(403);
+      expect((await request(app).post(`/schedules/${s._id}/send-now`).set(tok(userA, 'Viewer'))).status).toBe(403);
     });
 
     test('create: defaults, nextRunAt in UTC, and validation', async () => {

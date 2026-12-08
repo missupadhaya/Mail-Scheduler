@@ -58,8 +58,8 @@ const Contact = require('../src/models/Contact');
 const app = require('../src/app');
 const svc = require('../src/services/contactService');
 
-const tok = (id, role = 'user') => jwt.sign({ role }, process.env.JWT_ACCESS_SECRET, { subject: id, expiresIn: '15m' });
-const auth = (id) => ({ Authorization: `Bearer ${tok(id)}` });
+const tok = (id, role = 'Editor') => jwt.sign({ role }, process.env.JWT_ACCESS_SECRET, { subject: id, expiresIn: '15m' });
+const auth = (id, role = 'Editor') => ({ Authorization: `Bearer ${tok(id, role)}` });
 const csv = (text) => Buffer.from(text, 'utf8');
 
 beforeEach(() => { Contact.__store.length = 0; Contact.insertMany.mockClear(); });
@@ -93,10 +93,12 @@ describe('parsing & validation', () => {
 });
 
 describe('POST /contacts/upload', () => {
-  const up = (buf, name, id = 'u1') => request(app).post('/contacts/upload').set(auth(id)).attach('file', buf, name);
+  const up = (buf, name, id = 'u1', role = 'Editor') =>
+    request(app).post('/contacts/upload').set(auth(id, role)).attach('file', buf, name);
 
-  test('requires auth', async () => {
+  test('requires auth and enforces role permissions', async () => {
     expect((await request(app).post('/contacts/upload')).status).toBe(401);
+    expect((await up(csv('email\na@x.com\n'), 'a.csv', 'u1', 'Viewer')).status).toBe(403);
   });
 
   test('rejects bad type, oversize, and missing file with 400', async () => {
@@ -150,6 +152,14 @@ describe('CRUD', () => {
       { userId: 'u1', email: 'bob@x.com', name: 'Bob', group: 'Marketing' },
       { userId: 'u2', email: 'alice2@x.com', name: 'Alice Other', group: 'Sales' },
     ]);
+  });
+
+  test('Viewer has read-only access to contacts', async () => {
+    const [mine] = Contact.__store;
+    const read = await request(app).get('/contacts').set(auth('u1', 'Viewer'));
+    expect(read.status).toBe(200);
+    expect((await request(app).patch(`/contacts/${mine._id}`).set(auth('u1', 'Viewer')).send({ group: 'Eng' })).status).toBe(403);
+    expect((await request(app).delete(`/contacts/${mine._id}`).set(auth('u1', 'Viewer'))).status).toBe(403);
   });
 
   test('list is scoped, searchable, filterable, paginated', async () => {
