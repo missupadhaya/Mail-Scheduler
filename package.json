@@ -11,7 +11,8 @@
     "seed:templates": "node scripts/seedDefaultTemplates.js",
     "test:db": "node --test \"tests/db/*.dbtest.js\"",
     "generate:postman": "node scripts/generatePostmanCollection.js",
-    "dev:db": "node scripts/devMongo.js"
+    "dev:db": "node scripts/devMongo.js",
+    "start:local": "node scripts/startLocal.js"
   },
   "keywords": [],
   "author": "",

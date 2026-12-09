@@ -19,7 +19,9 @@ const mailer = require('../../src/config/mailer');
 const worker = require('../../src/jobs/worker');
 
 const oid = () => new mongoose.Types.ObjectId();
-const tok = (id, role = 'user') => ({ Authorization: `Bearer ${jwt.sign({ role }, process.env.JWT_ACCESS_SECRET, { subject: String(id), expiresIn: '15m' })}` });
+const tok = (id, role = 'Editor') => ({
+  Authorization: `Bearer ${jwt.sign({ role }, process.env.JWT_ACCESS_SECRET, { subject: String(id), expiresIn: '15m' })}`,
+});
 const noPause = async () => {};
 
 describe('delivery', () => {
@@ -184,7 +186,7 @@ describe('delivery', () => {
       await seed(1, { runDate: '2026-12-03T03:30:00.000Z' }); // queued
       await seed(4, { schedule: schedB, runDate: '2026-12-02T03:30:00.000Z', log: { status: 'sent' } });
     });
-    const get = (q, u = userA, role = 'user') => request(app).get(`/logs${q}`).set(tok(u, role));
+    const get = (q, u = userA, role = 'Editor') => request(app).get(`/logs${q}`).set(tok(u, role));
 
     test('auth required, validation enforced', async () => {
       expect((await request(app).get('/logs')).status).toBe(401);
@@ -194,14 +196,15 @@ describe('delivery', () => {
       expect((await get('?limit=500')).status).toBe(400);
     });
 
-    test('user sees only own logs; admin sees all', async () => {
+    test('Editor and Viewer see only own logs; Admin sees all', async () => {
       const a = await get('?limit=100');
       expect(a.body.data.total).toBe(6);
       expect(a.body.data.items.every((l) => String(l.userId) === String(userA))).toBe(true);
+      expect((await get('?limit=100', userA, 'Viewer')).body.data.total).toBe(6);
       expect((await get('?limit=100', userB)).body.data.total).toBe(4);
-      expect((await get('?limit=100', oid(), 'admin')).body.data.total).toBe(10);
+      expect((await get('?limit=100', oid(), 'Admin')).body.data.total).toBe(10);
       expect((await get(`?scheduleId=${schedB._id}`)).body.data.total).toBe(0); // can't peek at someone else's schedule
-      expect((await get(`?scheduleId=${schedB._id}`, oid(), 'admin')).body.data.total).toBe(4);
+      expect((await get(`?scheduleId=${schedB._id}`, oid(), 'Admin')).body.data.total).toBe(4);
     });
 
     test('filters: scheduleId, status, date range (inclusive end day), combined', async () => {
@@ -229,7 +232,7 @@ describe('delivery', () => {
   });
 
   describe('GET /schedules/:id/stats', () => {
-    const stats = (id, u = userA, role = 'user') => request(app).get(`/schedules/${id}/stats`).set(tok(u, role));
+    const stats = (id, u = userA, role = 'Editor') => request(app).get(`/schedules/${id}/stats`).set(tok(u, role));
 
     test('counts the most recent run only; queued counts as pending', async () => {
       await seed(5, { runDate: '2026-12-01T03:30:00.000Z', log: { status: 'sent' } }); // older run, ignored
@@ -241,10 +244,11 @@ describe('delivery', () => {
       expect(r.body.data).toEqual({ runDate: '2026-12-02T03:30:00.000Z', sent: 2, failed: 1, pending: 3, total: 6 });
     });
 
-    test('no runs yet -> zeros; ownership enforced; admin allowed; bad id', async () => {
+    test('no runs yet -> zeros; ownership enforced; Viewer and Admin allowed; bad id', async () => {
       expect((await stats(schedA._id)).body.data).toEqual({ runDate: null, sent: 0, failed: 0, pending: 0, total: 0 });
+      expect((await stats(schedA._id, userA, 'Viewer')).status).toBe(200);
       expect((await stats(schedA._id, userB)).status).toBe(404);
-      expect((await stats(schedA._id, oid(), 'admin')).status).toBe(200);
+      expect((await stats(schedA._id, oid(), 'Admin')).status).toBe(200);
       expect((await stats('nope')).status).toBe(400);
       expect((await request(app).get(`/schedules/${schedA._id}/stats`)).status).toBe(401);
     });

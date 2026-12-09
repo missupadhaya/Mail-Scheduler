@@ -14,14 +14,14 @@ const authenticate = (req, res, next) => {
   }
 };
 
-// Usage: router.get('/x', authenticate, authorizeRole('admin'), handler)
+// Usage: router.get('/x', authenticate, authorizeRole('Admin', 'Editor'), handler)
 const authorizeRole = (...roles) => (req, res, next) => {
   if (!req.user) return next(new AppError('Authentication required', 401));
   if (!roles.includes(req.user.role)) return next(new AppError('Forbidden: insufficient permissions', 403));
   return next();
 };
 
-// Query scope: admins see everything, users only their own records (documents with a userId field).
-const scopeToUser = (req) => (req.user.role === 'admin' ? {} : { userId: req.user.id });
+// Query scope: Admins see everything; Editors and Viewers see their own records (or adjust if shared workspace).
+const scopeToUser = (req) => (req.user.role === 'Admin' ? {} : { userId: req.user.id });
 
 module.exports = { authenticate, authorizeRole, scopeToUser };

@@ -9,6 +9,7 @@ const { ensureDefaultTemplates } = require('./templateService');
 const ACCESS_TTL = '15m';
 const REFRESH_TTL = '7d';
 const SALT_ROUNDS = 10;
+const ALLOWED_ROLES = ['Admin', 'Editor', 'Viewer'];
 // Used to keep login timing similar when the email doesn't exist.
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-1', SALT_ROUNDS);
 
@@ -85,4 +86,20 @@ const listUsers = async () => {
   return users.map(toPublicUser);
 };
 
-module.exports = { signup, login, refresh, logout, listUsers };
+const updateUserRole = async ({ targetUserId, newRole, requesterId }) => {
+  if (!ALLOWED_ROLES.includes(newRole)) {
+    throw new AppError(`Invalid role. Must be one of: ${ALLOWED_ROLES.join(', ')}`, 400);
+  }
+  if (String(targetUserId) === String(requesterId)) {
+    throw new AppError('Admins cannot change their own role', 400);
+  }
+  const user = await User.findByIdAndUpdate(
+    targetUserId,
+    { role: newRole },
+    { new: true, runValidators: true }
+  );
+  if (!user) throw new AppError('User not found', 404);
+  return toPublicUser(user);
+};
+
+module.exports = { signup, login, refresh, logout, listUsers, updateUserRole };

@@ -9,7 +9,7 @@ jest.mock('../src/models/User', () => {
   let seq = 0;
   const store = [];
   const make = (d) => {
-    const doc = { _id: `u${++seq}`, role: 'user', createdAt: new Date(), ...d };
+    const doc = { _id: `u${++seq}`, role: 'Viewer', createdAt: new Date(), ...d };
     doc.save = async () => doc;
     return doc;
   };
@@ -17,6 +17,12 @@ jest.mock('../src/models/User', () => {
     __store: store,
     findOne: async (q) => store.find((u) => u.email === q.email) || null,
     findById: async (id) => store.find((u) => u._id === id) || null,
+    findByIdAndUpdate: async (id, upd) => {
+      const u = store.find((x) => x._id === id);
+      if (!u) return null;
+      Object.assign(u, upd.$set || upd);
+      return u;
+    },
     create: async (d) => { const u = make(d); store.push(u); return u; },
     updateOne: async (q, upd) => { const u = store.find((x) => x._id === q._id); if (u && upd.$unset) delete u.refreshToken; },
     find: () => ({ select: () => ({ sort: () => ({ lean: async () => store.slice() }) }) }),
@@ -72,19 +78,44 @@ describe('auth', () => {
     expect((await request(app).post('/auth/refresh').send({ refreshToken })).status).toBe(401);
   });
 
-  test('GET /auth/users: 401 / 403 / 200 for admin', async () => {
+  test('GET /auth/users: 401 / 403 / 200 for Admin', async () => {
     expect((await request(app).get('/auth/users')).status).toBe(401);
     const login = await request(app).post('/auth/login').send({ email: creds.email, password: creds.password });
-    const userTok = login.body.data.accessToken;
-    expect((await request(app).get('/auth/users').set('Authorization', `Bearer ${userTok}`)).status).toBe(403);
-    const adminTok = jwt.sign({ role: 'admin' }, process.env.JWT_ACCESS_SECRET, { subject: 'admin1', expiresIn: '15m' });
+    const viewerTok = login.body.data.accessToken;
+    expect((await request(app).get('/auth/users').set('Authorization', `Bearer ${viewerTok}`)).status).toBe(403);
+
+    const adminTok = jwt.sign({ role: 'Admin' }, process.env.JWT_ACCESS_SECRET, { subject: 'admin1', expiresIn: '15m' });
     const r = await request(app).get('/auth/users').set('Authorization', `Bearer ${adminTok}`);
     expect(r.status).toBe(200);
     expect(JSON.stringify(r.body)).not.toMatch(/passwordHash/);
   });
 
+  test('PATCH /auth/users/:id/role enforces Admin role and valid enum', async () => {
+    const targetId = User.__store[0]._id;
+    const editorTok = jwt.sign({ role: 'Editor' }, process.env.JWT_ACCESS_SECRET, { subject: 'ed1', expiresIn: '15m' });
+    const adminTok = jwt.sign({ role: 'Admin' }, process.env.JWT_ACCESS_SECRET, { subject: 'admin1', expiresIn: '15m' });
+
+    const forbidden = await request(app)
+      .patch(`/auth/users/${targetId}/role`)
+      .set('Authorization', `Bearer ${editorTok}`)
+      .send({ role: 'Editor' });
+    expect(forbidden.status).toBe(403);
+
+    const invalid = await request(app)
+      .patch(`/auth/users/${targetId}/role`)
+      .set('Authorization', `Bearer ${adminTok}`)
+      .send({ role: 'superuser' });
+    expect(invalid.status).toBe(400);
+
+    const ok = await request(app)
+      .patch(`/auth/users/${targetId}/role`)
+      .set('Authorization', `Bearer ${adminTok}`)
+      .send({ role: 'Editor' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.role).toBe('Editor');
+  });
+
   test('login is rate limited to 5/min per IP', async () => {
-    // earlier tests already used some attempts in this window; keep going until 429 appears
     let last;
     for (let i = 0; i < 6; i++) last = await request(app).post('/auth/login').send({ email: creds.email, password: 'wrongpass1' });
     expect(last.status).toBe(429);

@@ -4,7 +4,7 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   passwordHash: { type: String, required: true },
-  role: { type: String, enum: ['user', 'admin'], default: 'user' },
+  role: { type: String, enum: ['Admin', 'Editor', 'Viewer'], default: 'Viewer' },
   refreshToken: { type: String },
   createdAt: { type: Date, default: Date.now },
 });

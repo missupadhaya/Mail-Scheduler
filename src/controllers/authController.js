@@ -27,4 +27,13 @@ const listUsers = async (req, res) => {
   return success(res, users, 'Users retrieved');
 };
 
-module.exports = { signup, login, refresh, logout, listUsers };
+const updateUserRole = async (req, res) => {
+  const user = await authService.updateUserRole({
+    targetUserId: req.params.id,
+    newRole: req.body.role,
+    requesterId: req.user.id,
+  });
+  return success(res, user, 'User role updated');
+};
+
+module.exports = { signup, login, refresh, logout, listUsers, updateUserRole };
